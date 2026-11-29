@@ -1,0 +1,108 @@
+<Window x:Class="Poseframe.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="clr-namespace:Poseframe"
+        Title="Poseframe  |  iFacialMocap タイムライン" Style="{StaticResource {x:Type Window}}" Icon="poseframe.ico" Width="1216" Height="830" MinWidth="950" MinHeight="640"
+        WindowStartupLocation="CenterScreen" PreviewKeyDown="WindowKeyDown" Closing="WindowClosing">
+  <Grid Background="{StaticResource CanvasBg}">
+    <Grid.RowDefinitions><RowDefinition Height="58"/><RowDefinition Height="*"/><RowDefinition Height="226"/><RowDefinition Height="53"/></Grid.RowDefinitions>
+    <Border Background="#1A2225" BorderBrush="{StaticResource Edge}" BorderThickness="0,0,0,1" Padding="21,0">
+      <Grid>
+        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+        <StackPanel Orientation="Horizontal">
+          <Viewbox Width="31" Height="32" Margin="0,0,10,0"><Canvas Width="36" Height="36"><Path Fill="#81E4C1" Data="M 1,18 L 13,2 L 22,2 L 10,18 L 22,34 L 13,34 Z"/><Path Fill="#C6F7E3" Data="M 15,18 L 24,6 L 33,18 L 24,30 Z"/></Canvas></Viewbox>
+          <TextBlock Text="Poseframe" FontSize="23" FontWeight="SemiBold"/>
+          <Border Width="1" Height="22" Background="#465456" Margin="16,0"/>
+          <TextBlock Text="iFacialMocap" FontSize="13" Foreground="{StaticResource Muted}"/>
+        </StackPanel>
+        <TextBlock Grid.Column="1" x:Name="ProjectName" TextTrimming="CharacterEllipsis" HorizontalAlignment="Center" Margin="12,0" FontWeight="Medium"/>
+        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+          <Button x:Name="UndoButton" Style="{StaticResource IconButton}" Content="&#xE7A7;" ToolTip="元に戻す (Ctrl+Z)" AutomationProperties.Name="元に戻す" Click="UndoClick"/>
+          <Button x:Name="RedoButton" Style="{StaticResource IconButton}" Content="&#xE7A6;" ToolTip="やり直す (Ctrl+Y)" AutomationProperties.Name="やり直す" Margin="4,0,12,0" Click="RedoClick"/>
+          <Button Content="新規" Click="NewClick"/><Button Content="開く" Margin="5,0" Click="OpenClick"/>
+          <Button x:Name="SaveButton" Content="保存" Click="SaveClick" ToolTip="保存 (Ctrl+S)"/>
+          <Button Content="▾" Width="24" Padding="0" ToolTip="その他のファイル操作" AutomationProperties.Name="その他のファイル操作" Click="FileMenuClick"/>
+        </StackPanel>
+      </Grid>
+    </Border>
+    <Grid Grid.Row="1" Margin="16,14,16,10">
+      <Grid.ColumnDefinitions><ColumnDefinition Width="1.22*"/><ColumnDefinition Width="12"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+      <Border CornerRadius="8" Background="{StaticResource Panel}" BorderBrush="{StaticResource Edge}" BorderThickness="1">
+        <Grid>
+          <Grid.RowDefinitions><RowDefinition Height="47"/><RowDefinition Height="*"/><RowDefinition Height="34"/></Grid.RowDefinitions>
+          <Grid Margin="16,0"><TextBlock Style="{StaticResource Heading}" Text="ポーズプレビュー"/><TextBlock HorizontalAlignment="Right" Style="{StaticResource Caption}" Text="簡易モデル"/></Grid>
+          <local:FacePreview Grid.Row="1" x:Name="Preview" ClipToBounds="True" AutomationProperties.Name="現在のポーズ"/>
+          <Grid Grid.Row="2" Margin="15,0"><TextBlock Style="{StaticResource Caption}" Text="頭部の回転"/><TextBlock x:Name="HeadReadout" HorizontalAlignment="Right" FontFamily="{StaticResource Mono}" FontSize="12" Foreground="#BFD2CD"/></Grid>
+        </Grid>
+      </Border>
+      <Border Grid.Column="2" CornerRadius="8" Background="{StaticResource Panel}" BorderBrush="{StaticResource Edge}" BorderThickness="1" Padding="15,0">
+        <Grid>
+          <Grid.RowDefinitions><RowDefinition Height="47"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+          <Grid><TextBlock Style="{StaticResource Heading}" Text="ポーズ編集"/><TextBlock HorizontalAlignment="Right" Style="{StaticResource Caption}" Text="変更を現在位置にキー登録"/></Grid>
+          <UniformGrid Grid.Row="1" Rows="1" x:Name="TrackTabs" Height="33"/>
+          <WrapPanel Grid.Row="2" x:Name="Presets" Margin="0,10,0,2"/>
+          <Grid Grid.Row="3" Margin="0,5,0,6">
+            <TextBlock Style="{StaticResource Caption}" Text="パラメーター"/>
+            <Button x:Name="GroupButton" HorizontalAlignment="Right" Padding="9,2" MinHeight="24" Click="GroupMenuClick" ToolTip="表示するパラメーターを切り替え"/>
+          </Grid>
+          <ScrollViewer Grid.Row="4" x:Name="ParameterScroll" VerticalScrollBarVisibility="Auto" Padding="0,0,4,6">
+            <StackPanel x:Name="Parameters"/>
+          </ScrollViewer>
+        </Grid>
+      </Border>
+    </Grid>
+    <Border Grid.Row="2" Margin="16,0,16,10" CornerRadius="8" Background="{StaticResource Panel}" BorderBrush="{StaticResource Edge}" BorderThickness="1">
+      <Grid>
+        <Grid.RowDefinitions><RowDefinition Height="46"/><RowDefinition Height="*"/><RowDefinition Height="33"/></Grid.RowDefinitions>
+        <Grid Margin="15,0">
+          <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+          <TextBlock Style="{StaticResource Heading}" Text="タイムライン"/>
+          <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="14,0,0,0">
+            <TextBlock x:Name="Timecode" FontSize="19" Foreground="{StaticResource Mint}" FontFamily="{StaticResource Mono}" ToolTip="分 : 秒 : フレーム（60 fps）"/>
+            <TextBlock x:Name="EndTime" Margin="7,2,0,0" Style="{StaticResource Caption}" FontFamily="{StaticResource Mono}"/>
+          </StackPanel>
+          <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+            <Button Style="{StaticResource IconButton}" Content="&#xE892;" AutomationProperties.Name="先頭へ" ToolTip="先頭へ (Home)" Click="RewindClick"/>
+            <Button x:Name="PlayButton" Style="{StaticResource Primary}" MinWidth="77" Margin="5,0" Click="PlayClick" ToolTip="再生 / 一時停止 (Space)">▶ 再生</Button>
+            <Button x:Name="LoopButton" Content="↻ ループ" ToolTip="ループ再生を切り替え" Click="LoopClick"/>
+            <Border Background="{StaticResource Edge}" Width="1" Margin="10,5"/>
+            <Button x:Name="AddKeyButton" Content="＋ キー" ToolTip="現在のポーズでキーを追加 (K)" Click="AddKeyClick"/>
+            <Button x:Name="DeleteKeyButton" Content="削除" Margin="4,0,0,0" ToolTip="このキーを削除 (Delete)" Click="DeleteKeyClick"/>
+          </StackPanel>
+        </Grid>
+        <local:TimelineView Grid.Row="1" x:Name="Timeline" ClipToBounds="True" Focusable="True" AutomationProperties.Name="キーフレームタイムライン"/>
+        <Grid Grid.Row="2" Margin="13,0">
+          <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+            <TextBlock Style="{StaticResource Caption}" Text="位置"/>
+            <TextBox x:Name="FrameBox" Width="54" Margin="5,0,3,0" FontFamily="{StaticResource Mono}" HorizontalContentAlignment="Right" ToolTip="フレーム番号を入力して Enter" KeyDown="FrameBoxKey" LostKeyboardFocus="FrameBoxLostFocus"/>
+            <TextBlock Style="{StaticResource Caption}" Text="f"/>
+            <Button x:Name="PreviousKey" Style="{StaticResource IconButton}" MinHeight="21" Height="22" Width="23" FontSize="11" Margin="9,0,2,0" Content="&#xE76B;" AutomationProperties.Name="前のキー" ToolTip="前のキー" Click="PrevClick"/>
+            <Button x:Name="NextKey" Style="{StaticResource IconButton}" MinHeight="21" Height="22" Width="23" FontSize="11" Content="&#xE76C;" AutomationProperties.Name="次のキー" ToolTip="次のキー" Click="NextClick"/>
+            <TextBlock Style="{StaticResource Caption}" Text="補間" Margin="16,0,5,0"/>
+            <Button x:Name="CurveButton" Padding="8,0" MinHeight="21" Height="22" Click="CurveMenuClick" ToolTip="現在のキーから次のキーまでの補間"/>
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+            <TextBlock x:Name="ZoomLabel" Style="{StaticResource Caption}" Margin="0,0,5,0"/>
+            <Button Width="23" Height="22" MinHeight="21" Padding="0" Content="−" ToolTip="タイムラインを縮小" Click="ZoomOutClick"/>
+            <Button Width="23" Height="22" MinHeight="21" Padding="0" Content="＋" ToolTip="タイムラインを拡大" Click="ZoomInClick" Margin="3,0"/>
+            <Button x:Name="LengthButton" Padding="9,0" Height="22" MinHeight="21" Margin="10,0,0,0" Click="LengthClick" ToolTip="タイムラインの長さを変更"/>
+          </StackPanel>
+        </Grid>
+      </Grid>
+    </Border>
+    <Border Grid.Row="3" Background="#1B2528" BorderBrush="{StaticResource Edge}" BorderThickness="0,1,0,0" Padding="20,0">
+      <Grid>
+        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+        <StackPanel Orientation="Horizontal">
+          <Ellipse x:Name="OutputLamp" Width="8" Height="8" Fill="#819091" VerticalAlignment="Center"/>
+          <TextBlock x:Name="OutputState" Margin="8,0,13,0" FontWeight="SemiBold"/>
+          <TextBlock x:Name="Destination" FontFamily="{StaticResource Mono}" FontSize="13" Foreground="#B7CBC6"/>
+        </StackPanel>
+        <TextBlock Grid.Column="1" x:Name="Status" Margin="12,0" TextTrimming="CharacterEllipsis" HorizontalAlignment="Right" Style="{StaticResource Caption}"/>
+        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+          <Button x:Name="ExternalApiButton" Content="外部API" Margin="0,0,7,0" MinWidth="94" Click="ExternalApiClick"/>
+          <Button x:Name="SettingsButton" Content="送信設定" Click="SettingsClick"/>
+          <Button x:Name="SendButton" Content="送信開始" FontWeight="SemiBold" Foreground="{StaticResource Mint}" BorderBrush="#527C6F" Margin="6,0,0,0" MinWidth="83" Click="SendClick"/>
+        </StackPanel>
+      </Grid>
+    </Border>
+  </Grid>
+</Window>

@@ -1,0 +1,14 @@
+[
+  {
+    "text": "来てくれてありがとう！今日は一緒に遊べて、とってもうれしいです。",
+    "emotion": "happy",
+    "intensity": 0.92,
+    "audio_wav": "demo_happy.wav"
+  },
+  {
+    "text": "えっ、本当に？そんなことがあったなんて、びっくりしました。",
+    "emotion": "surprised",
+    "intensity": 0.95,
+    "audio_wav": "demo_surprised.wav"
+  }
+]
