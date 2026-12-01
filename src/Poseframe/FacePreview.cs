@@ -21,7 +21,7 @@ namespace Poseframe
         private readonly MeshGeometry3D skin;
         private readonly Point3D[] baseSkin;
         private double[] expression, eyes;
-        private double mouthOpen, jawSide, jawForward, puff, cheekL, cheekR;
+        private double mouthOpen, jawSide, jawForward, puffL, puffR, cheekL, cheekR;
         private static readonly double[] Levels = { -1, -.94, -.78, -.55, -.29, 0, .26, .52, .78, .96, 1.08, 1.14 };
         private static readonly double[] Widths = { .018, .195, .385, .505, .605, .67, .695, .709, .66, .515, .312, .018 };
         private static readonly double[] Depths = { .023, .24, .421, .523, .58, .624, .653, .681, .65, .54, .36, .025 };
@@ -131,6 +131,8 @@ namespace Poseframe
             double front = Math.Max(0, Math.Min(1, p.Z / .4));
             double cheek = Bump(Math.Abs(p.X), p.Y, .44, -.12, .23, .22) * front;
             double cheekUp = p.X >= 0 ? cheekL : cheekR;
+            double mix = Math.Max(0, Math.Min(1, (p.X + .22) / .44));
+            double puff = puffR + (puffL - puffR) * mix;
             return new Point3D(p.X + lower * jawSide + Math.Sign(p.X) * puff * .057 * cheek,
                 p.Y - lower * mouthOpen * .105 + cheekUp * .033 * cheek, p.Z + lower * jawForward * .10 + cheek * (puff * .08 + cheekUp * .042));
         }
@@ -157,7 +159,9 @@ namespace Poseframe
             expression = pose[0]; eyes = pose[2];
             if (faceChanged)
             {
-                mouthOpen = F("jawOpen"); jawSide = (F("jawLeft") - F("jawRight")) * .12; jawForward = F("jawForward"); puff = F("cheekPuff");
+                mouthOpen = F("jawOpen"); jawSide = (F("jawLeft") - F("jawRight")) * .12; jawForward = F("jawForward");
+                puffL = Channels.SideCheekPuff(expression, Channels.CheekPuffLeft) * .01;
+                puffR = Channels.SideCheekPuff(expression, Channels.CheekPuffRight) * .01;
                 cheekL = F("cheekSquint_L"); cheekR = F("cheekSquint_R");
                 var points = new Point3DCollection(baseSkin.Length);
                 foreach (var p in baseSkin) points.Add(Warp(p));

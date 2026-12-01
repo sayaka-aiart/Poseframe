@@ -88,12 +88,10 @@ namespace Poseframe
         public static byte[] Encode(double[][] pose, bool version2)
         {
             var text = new StringBuilder(1152);
-            void Shapes(Track track, int start)
+            void Shape(string id, double value)
             {
-                var channels = Channels.All[(int)track];
-                for (int i = start; i < channels.Length; i++)
-                    text.Append(channels[i].Id).Append(version2 ? '&' : '-')
-                        .Append(((int)Math.Round(pose[(int)track][i], MidpointRounding.AwayFromZero)).ToString(Invariant)).Append('|');
+                text.Append(id).Append(version2 ? '&' : '-')
+                    .Append(((int)Math.Round(value, MidpointRounding.AwayFromZero)).ToString(Invariant)).Append('|');
             }
             void Vector(string name, double[] data, int offset, int count)
             {
@@ -105,8 +103,12 @@ namespace Poseframe
                 }
                 text.Append('|');
             }
-            Shapes(Track.Face, 0);
-            Shapes(Track.Gaze, 6);
+            var face = Channels.All[(int)Track.Face];
+            foreach (int i in Channels.StandardFaceIndices)
+                Shape(face[i].Id, Channels.StandardFaceValue(pose[(int)Track.Face], i));
+            var gaze = Channels.All[(int)Track.Gaze];
+            for (int i = 6; i < gaze.Length; i++)
+                Shape(gaze[i].Id, pose[(int)Track.Gaze][i]);
             Vector("=head", pose[1], 0, 6);
             Vector("rightEye", pose[2], 3, 3);
             Vector("leftEye", pose[2], 0, 3);

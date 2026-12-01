@@ -42,7 +42,7 @@ internal static class Program
     private static void VtsTrackingChecks()
     {
         var clip = new Clip(60)
-            .Put(Track.Face, 0, Channels.Values(Track.Face, ("jawOpen", 25.5), ("mouthSmile_R", 81)), Curve.Linear)
+            .Put(Track.Face, 0, Channels.Values(Track.Face, ("jawOpen", 25.5), ("mouthSmile_R", 81), ("cheekPuff_R", 84)), Curve.Linear)
             .Put(Track.Face, 60, Channels.Values(Track.Face, ("jawOpen", 85)), Curve.Linear)
             .Put(Track.Head, 0, Channels.Values(Track.Head, ("rx", -12.25), ("ry", 8), ("tz", .2)), Curve.Linear)
             .Put(Track.Gaze, 0, Channels.Values(Track.Gaze, ("leftX", 1), ("rightX", -4), ("eyeLookOut_L", 44)), Curve.Linear);
@@ -96,6 +96,7 @@ internal static class Program
                 && shapes.All(shape => char.IsUpper(((string)shape["k"])[0]) && !((string)shape["k"]).Contains("_")),
                 "VTS blendshape names and count");
             Near(Weight(received, "JawOpen"), .255); Near(Weight(received, "MouthSmileRight"), .81);
+            Near(Weight(received, "CheekPuff"), .42);
             Near(Weight(received, "EyeLookOutLeft"), .44);
             Near(Axis(received, "Rotation", "x"), -12.25); Near(Axis(received, "Position", "z"), .2);
             Near(Axis(received, "EyeLeft", "x"), 1); Near(Axis(received, "EyeRight", "x"), -4);
@@ -201,7 +202,8 @@ internal static class Program
         const string pairs = "browDown browOuterUp cheekSquint eyeBlink eyeLookDown eyeLookIn eyeLookOut eyeLookUp eyeSquint eyeWide mouthDimple mouthFrown mouthLowerDown mouthPress mouthSmile mouthStretch mouthUpperUp noseSneer";
         var expected = new HashSet<string>(singles.Split(' '));
         foreach (string stem in pairs.Split(' ')) { expected.Add(stem + "_L"); expected.Add(stem + "_R"); }
-        var c = new Clip().Put(Track.Face, 0, Channels.Values(Track.Face, ("mouthSmile_R", 81)), Curve.Linear)
+        var c = new Clip().Put(Track.Face, 0, Channels.Values(Track.Face, ("mouthSmile_R", 81), ("cheekPuff", 30), ("cheekPuff_L", 80)), Curve.Linear)
+            .Put(Track.Face, 1, Channels.Values(Track.Face, ("cheekPuff", 63)), Curve.Hold)
             .Put(Track.Head, 0, Channels.Values(Track.Head, ("rx", -12.25), ("ry", 8), ("rz", 3), ("tx", .031), ("ty", -.05), ("tz", .2)), Curve.Linear)
             .Put(Track.Gaze, 0, Channels.Values(Track.Gaze, ("leftX", 1), ("leftY", 2), ("leftZ", 3), ("rightX", -4), ("rightY", -5), ("rightZ", -6), ("eyeLookOut_L", 44)), Curve.Linear);
         var culture = Thread.CurrentThread.CurrentCulture;
@@ -216,6 +218,8 @@ internal static class Program
                 Check(shapes.All(a => a.Length == 2 && int.TryParse(a[1], out int v) && v >= 0 && v <= 100), "shape encoding");
                 Check(expected.SetEquals(shapes.Select(a => a[0])), "52 canonical shape names");
                 Check(packet.Contains("mouthSmile_R" + delim + "81|") && packet.Contains("eyeLookOut_L" + delim + "44|"), "authored values");
+                Check(packet.Contains("cheekPuff" + delim + "55|") && PacketAt(c, 1, v2).Contains("cheekPuff" + delim + "63|"),
+                    "asymmetric cheeks fold into the standard value, legacy cheek value is preserved");
                 Check(tokens[52] == "=head#-12.25,8,3,0.031,-0.05,0.2" && tokens[53] == "rightEye#-4,-5,-6" && tokens[54] == "leftEye#1,2,3", "vector order/precision");
             }
         }
@@ -230,6 +234,12 @@ internal static class Program
             var demo = Clip.Greeting(); ProjectFile.Save(path, demo); var loaded = ProjectFile.Load(path);
             Check(demo.Length == loaded.Length, "duration");
             for (int f = 0; f <= demo.Length; f++) Check(PacketAt(demo, f) == PacketAt(loaded, f), "save/open frame " + f);
+            ProjectFile.Save(path, new Clip().Put(Track.Face, 0,
+                Channels.Values(Track.Face, ("cheekPuff_L", 82), ("cheekPuff_R", 24)), Curve.Smooth));
+            var cheeks = ProjectFile.Load(path);
+            Near(Get(cheeks, Track.Face, 0, "cheekPuff_L"), 82);
+            Near(Get(cheeks, Track.Face, 0, "cheekPuff_R"), 24);
+            Near(Get(cheeks, Track.Face, 0, "cheekPuff"), 0);
             ProjectFile.Save(path, new Clip(30)); Check(ProjectFile.Load(path).Length == 30, "atomic overwrite");
             File.WriteAllText(path, "{\"version\":99,\"lengthFrames\":60,\"keys\":[]}");
             bool refused = false; try { ProjectFile.Load(path); } catch (InvalidDataException) { refused = true; }

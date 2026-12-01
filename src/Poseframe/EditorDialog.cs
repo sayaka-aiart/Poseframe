@@ -75,7 +75,7 @@ namespace Poseframe
             var apiPort = d.Row("API ポート", new TextBox { Text = current.VtsApiPort.ToString() });
             var raw = d.Row("詳細パラメーター", new CheckBox
             {
-                Content = "全64項目をVTSに登録して送信", IsChecked = current.VtsApiRaw,
+                Content = "詳細入力（全66項目）をVTSに登録して送信", IsChecked = current.VtsApiRaw,
                 Foreground = Drawing.Brush("#E8EFED"), VerticalAlignment = VerticalAlignment.Center
             });
             var fps = d.Row("送信頻度", new ComboBox { ItemsSource = new[] { "60 fps", "30 fps" }, SelectedIndex = current.Fps == 60 ? 0 : 1 });

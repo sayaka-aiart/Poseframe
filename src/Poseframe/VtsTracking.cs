@@ -15,7 +15,8 @@ namespace Poseframe
     internal static class VtsTrackingPacket
     {
         private static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
-        private static readonly string[] Face = Channels.All[(int)Track.Face].Select(channel => ShapeName(channel.Id)).ToArray();
+        private static readonly string[] Face = Channels.StandardFaceIndices
+            .Select(i => ShapeName(Channels.All[(int)Track.Face][i].Id)).ToArray();
         private static readonly string[] Gaze = Channels.All[(int)Track.Gaze].Skip(6).Select(channel => ShapeName(channel.Id)).ToArray();
 
         internal static string ShapeName(string id)
@@ -34,9 +35,16 @@ namespace Poseframe
             Vector("EyeLeft", pose[(int)Track.Gaze], 0);
             Vector("EyeRight", pose[(int)Track.Gaze], 3);
             json.Append(",\"BlendShapes\":[");
-            Shapes(Face, pose[(int)Track.Face], 0);
-            json.Append(',');
-            Shapes(Gaze, pose[(int)Track.Gaze], 6);
+            for (int i = 0; i < Face.Length; i++)
+            {
+                if (i > 0) json.Append(',');
+                Shape(Face[i], Channels.StandardFaceValue(pose[(int)Track.Face], Channels.StandardFaceIndices[i]));
+            }
+            for (int i = 0; i < Gaze.Length; i++)
+            {
+                json.Append(',');
+                Shape(Gaze[i], pose[(int)Track.Gaze][i + 6]);
+            }
             json.Append("]}");
             return Encoding.UTF8.GetBytes(json.ToString());
 
@@ -48,15 +56,11 @@ namespace Poseframe
                 json.Append(",\"z\":"); Number(values[offset + 2]);
                 json.Append('}');
             }
-            void Shapes(string[] names, double[] values, int offset)
+            void Shape(string name, double value)
             {
-                for (int i = 0; i < names.Length; i++)
-                {
-                    if (i > 0) json.Append(',');
-                    json.Append("{\"k\":\"").Append(names[i]).Append("\",\"v\":");
-                    Number(values[i + offset] / 100);
-                    json.Append('}');
-                }
+                json.Append("{\"k\":\"").Append(name).Append("\",\"v\":");
+                Number(value / 100);
+                json.Append('}');
             }
         }
     }

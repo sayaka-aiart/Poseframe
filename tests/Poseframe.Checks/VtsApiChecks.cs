@@ -18,7 +18,8 @@ internal static class VtsApiChecks
     {
         var pose = new[]
         {
-            Channels.Values(Track.Face, ("eyeBlink_L", 100), ("jawOpen", 80), ("mouthClose", 25), ("tongueOut", 71)),
+            Channels.Values(Track.Face, ("eyeBlink_L", 100), ("jawOpen", 80), ("mouthClose", 25), ("tongueOut", 71),
+                ("cheekPuff", 20), ("cheekPuff_L", 86)),
             Channels.Values(Track.Head, ("rx", 8), ("ry", -12), ("rz", -6), ("tx", .1)),
             Channels.Values(Track.Gaze, ("eyeLookOut_L", 80), ("leftZ", 12))
         };
@@ -28,7 +29,8 @@ internal static class VtsApiChecks
         Check(Value("EyeOpenLeft") == 0 && Value("EyeOpenRight") == 1 && Math.Abs(Value("EyeLeftX") - .8) < .000001,
             "VTS standard eyes and gaze");
         Check(Math.Abs(Value("MouthOpen") - .6) < .000001 && Math.Abs(Value("TongueOut") - .71) < .000001, "VTS standard mouth");
-        Check(VtsApiParameters.Raw.Length == 64 && VtsApiParameters.Raw.Select(p => p.Name).Distinct().Count() == 64
+        Check(Math.Abs(Value("CheekPuff") - .53) < .000001, "VTS standard shared cheek value");
+        Check(VtsApiParameters.Raw.Length == 66 && VtsApiParameters.Raw.Select(p => p.Name).Distinct().Count() == 66
             && VtsApiParameters.Raw.All(p => p.Name.Length <= 32 && p.Name.All(char.IsLetterOrDigit)), "VTS custom input names");
 
         using (var server = new HttpListener())
@@ -60,7 +62,7 @@ internal static class VtsApiChecks
                     Check(fixture.Animated, "VTS receives live timeline values");
                 }
                 await first;
-                Check(fixture.TokenRequests == 1 && fixture.Custom.Count == 64 && fixture.PausedFrameOk, "VTS first-time approval, registration and paused pose");
+                Check(fixture.TokenRequests == 1 && fixture.Custom.Count == 66 && fixture.PausedFrameOk, "VTS first-time approval, registration and paused pose");
                 Check(File.Exists(Path.Combine(tokenDir, $"vts-{port}.bin")), "VTS stores approval for next connection");
                 transport.Seek(0);
                 var second = fixture.Serve(server, deadline.Token);
@@ -70,7 +72,7 @@ internal static class VtsApiChecks
                     Check(output.Error == null, "VTS reconnect failed: " + output.Error);
                 }
                 await second;
-                Check(fixture.TokenRequests == 1 && fixture.Creations == 64, "VTS reuses saved approval and existing inputs");
+                Check(fixture.TokenRequests == 1 && fixture.Creations == 66, "VTS reuses saved approval and existing inputs");
 
                 fixture.Deny = true;
                 File.Delete(Path.Combine(tokenDir, $"vts-{port}.bin"));
@@ -89,7 +91,7 @@ internal static class VtsApiChecks
                 if (Directory.Exists(tokenDir)) Directory.Delete(tokenDir);
             }
         }
-        Console.WriteLine("PASS  VTS direct WebSocket approval, 64 custom inputs, animation, stop, reconnect and denied approval");
+        Console.WriteLine("PASS  VTS direct WebSocket approval, 66 custom inputs, independent cheeks, animation, stop, reconnect and denied approval");
     }
 
     private static async Task WaitUntil(Func<bool> done, CancellationToken token)
@@ -160,9 +162,10 @@ internal static class VtsApiChecks
                                 Check(authenticated && (bool)data["faceFound"] && (string)data["mode"] == "set", "VTS tracking injection");
                                 var values = ((IEnumerable)data["parameterValues"]).Cast<Dictionary<string, object>>()
                                     .ToDictionary(p => (string)p["id"], p => Convert.ToDouble(p["value"]));
-                                Check(values.Count == 67 && !values.ContainsKey("UnsupportedInput")
+                                Check(values.Count == 69 && !values.ContainsKey("UnsupportedInput")
                                     && values["FaceAngleX"] == -12 && values["PoseframeEyeLeftRotationZ"] == 12, "VTS filters inputs and encodes raw pose");
-                                PausedFrameOk |= Math.Abs(values["MouthOpen"] - .6) < .000001 && values["EyeOpenLeft"] == 0;
+                                PausedFrameOk |= Math.Abs(values["MouthOpen"] - .6) < .000001 && values["EyeOpenLeft"] == 0
+                                    && values["PoseframeCheekPuffLeft"] == .86 && values["PoseframeCheekPuffRight"] == .20;
                                 Animated |= values["PoseframeJawOpen"] < .6;
                                 body = new { };
                                 break;

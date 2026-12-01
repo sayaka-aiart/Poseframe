@@ -1,0 +1,25 @@
+{
+  "UUID": "com.poseframe.vpoyo-hotkeys",
+  "Name": "Vpoyo 表情キー",
+  "Author": "Poseframe",
+  "Description": "割り当て済みのVpoyo表情キーを押し、ボタンを離すとキーも離します。",
+  "Version": "1.0.0.0",
+  "SDKVersion": 2,
+  "CodePath": "VpoyoStreamDeck.exe",
+  "Icon": "images/plugin",
+  "Category": "Vpoyo 表情キー",
+  "CategoryIcon": "images/category",
+  "OS": [{ "Platform": "windows", "MinimumVersion": "10" }],
+  "Software": { "MinimumVersion": "6.4" },
+  "Actions": [
+    {
+      "UUID": "com.poseframe.vpoyo-hotkeys.expression",
+      "Name": "表情キー",
+      "Icon": "images/action",
+      "Tooltip": "Vpoyoに割り当て済みの表情キーを送ります。",
+      "Controllers": ["Keypad"],
+      "PropertyInspectorPath": "inspector.html",
+      "States": [{ "Image": "images/key" }]
+    }
+  ]
+}

@@ -2,17 +2,20 @@
 
 import argparse
 from array import array
-from contextlib import suppress
+from contextlib import nullcontext, suppress
 import ctypes
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from http.client import HTTPConnection, HTTPException
 import json
 import math
 from pathlib import Path
 import sys
+from tempfile import TemporaryDirectory
 import time
 from uuid import uuid4
 import wave
+
+from viseme_lipsync import CHANNELS, SILENCE, Viseme, VisemeTrack, read_visemes, synthesize_voicevox
 
 
 EMOTIONS = {
@@ -36,9 +39,10 @@ EMOTION_CHANNELS = sorted({channel for values in EMOTIONS.values() for channel i
 @dataclass(frozen=True)
 class Reply:
     text: str
-    audio_wav: Path
+    audio_wav: Path | None
     emotion: str = "neutral"
     intensity: float = 1.0
+    visemes: tuple[Viseme, ...] | None = None
 
     def expression(self) -> dict[str, float]:
         if self.emotion not in EMOTIONS:
@@ -188,8 +192,12 @@ def play_reply(reply: Reply, *, port: int = 8769, rate_hz: int = 30, offset_ms: 
     """Block until one WAV finishes. Serialize calls when integrating a dialogue queue."""
     if not 10 <= rate_hz <= 60 or not -500 <= offset_ms <= 500:
         raise ValueError("rate_hz は10〜60、offset_ms は−500〜500にしてください。")
+    if reply.audio_wav is None:
+        raise ValueError("再生するWAVを指定してください。")
     expression = reply.expression()
     envelope = mouth_envelope(reply.audio_wav, gain)
+    track = VisemeTrack(reply.visemes, envelope.duration_ms) if reply.visemes is not None else None
+    neutral = dict(zip(CHANNELS, SILENCE)) if track is not None else {"jawOpen": 0.0, "mouthClose": 0, "mouthFunnel": 0}
     session = "reply-" + uuid4().hex[:10]
     speech_id, emotion_id = session + "-speech", session + "-emotion"
     frames_sent = 0
@@ -200,8 +208,8 @@ def play_reply(reply: Reply, *, port: int = 8769, rate_hz: int = 30, offset_ms: 
         if status.get("apiVersion") != 1:
             raise RuntimeError("Poseframe 外部API v1が必要です。")
         with WindowsWavePlayer(reply.audio_wav) as player:
-            def send_speech(value: float) -> None:
-                client.put_face(speech_id, {"jawOpen": round(value, 1), "mouthClose": 0, "mouthFunnel": 0},
+            def send_speech(values: dict) -> None:
+                client.put_face(speech_id, values,
                                 priority=20, duration=280, fade_in=0, fade_out=90)
 
             def send_emotion() -> None:
@@ -209,10 +217,10 @@ def play_reply(reply: Reply, *, port: int = 8769, rate_hz: int = 30, offset_ms: 
 
             try:
                 send_emotion()
-                send_speech(0)
+                send_speech(neutral)
                 player.play()
                 last_emotion = last_progress = next_tick = time.perf_counter()
-                previous_jaw = 0.0
+                previous = neutral
                 last_speech = last_emotion
                 while player.playing():
                     now = time.perf_counter()
@@ -225,18 +233,21 @@ def play_reply(reply: Reply, *, port: int = 8769, rate_hz: int = 30, offset_ms: 
                     elif now - last_progress > 2:
                         raise RuntimeError("WAVの再生位置が進まないため停止しました。")
 
-                    jaw = envelope.at(position - offset_ms)
-                    if abs(jaw - previous_jaw) >= 0.8 or now - last_speech >= .10:
-                        send_speech(jaw)
-                        previous_jaw, last_speech = jaw, now
+                    position_ms = position - offset_ms
+                    level = envelope.at(position_ms)
+                    values = (track.at(position_ms, level, gain) if track is not None
+                              else {**neutral, "jawOpen": round(level, 1)})
+                    if any(abs(value - previous[name]) >= .8 for name, value in values.items()) or now - last_speech >= .10:
+                        send_speech(values)
+                        previous, last_speech = values, now
                         frames_sent += 1
-                        peak = max(peak, jaw)
+                        peak = max(peak, values["jawOpen"])
                     if now - last_emotion >= 1.15:
                         send_emotion()
                         last_emotion = now
                     # Sample the player again after a slow API call, without replaying missed poses.
                     next_tick = max(next_tick + 1 / rate_hz, now)
-                send_speech(0)
+                send_speech(neutral)
                 last_position = max(last_position, player.position_ms())
                 if last_position < envelope.duration_ms - 160:
                     raise RuntimeError("WAVの再生が終了位置より前で停止しました。")
@@ -245,10 +256,11 @@ def play_reply(reply: Reply, *, port: int = 8769, rate_hz: int = 30, offset_ms: 
                     with suppress(RuntimeError):
                         client.release(cue)
     return {"durationMs": round(envelope.duration_ms), "positionMs": last_position,
-            "jawUpdates": frames_sent, "peakJawOpen": round(peak, 1)}
+            "jawUpdates": frames_sent, "peakJawOpen": round(peak, 1),
+            "lipSync": "visemes" if track is not None else "amplitude"}
 
 
-def load_replies(path: Path) -> list[Reply]:
+def load_replies(path: Path, *, synthesize: bool = False) -> list[Reply]:
     source = json.loads(path.read_text(encoding="utf-8-sig"))
     if isinstance(source, dict):
         source = [source]
@@ -256,9 +268,13 @@ def load_replies(path: Path) -> list[Reply]:
         raise ValueError("返答のJSONオブジェクトか、その配列を指定してください。")
     replies = []
     for item in source:
-        if not isinstance(item, dict) or not isinstance(item.get("text"), str) or not isinstance(item.get("audio_wav"), str):
-            raise ValueError("各返答に text と audio_wav の文字列が必要です。")
-        reply = Reply(item["text"], path.parent / item["audio_wav"], item.get("emotion", "neutral"), item.get("intensity", 1.0))
+        if not isinstance(item, dict) or not isinstance(item.get("text"), str):
+            raise ValueError("各返答に text の文字列が必要です。")
+        if not synthesize and not isinstance(item.get("audio_wav"), str):
+            raise ValueError("WAVから再生する返答には audio_wav の文字列が必要です。")
+        audio_wav = None if synthesize else path.parent / item["audio_wav"]
+        cues = read_visemes(item["visemes"]) if not synthesize and "visemes" in item else None
+        reply = Reply(item["text"], audio_wav, item.get("emotion", "neutral"), item.get("intensity", 1.0), cues)
         reply.expression()
         replies.append(reply)
     return replies
@@ -271,20 +287,35 @@ def main() -> None:
     parser.add_argument("--rate-hz", type=int, default=30, help="口の更新頻度の上限（10〜60）")
     parser.add_argument("--offset-ms", type=int, default=0, help="口を遅らせる場合は正の値、早める場合は負の値")
     parser.add_argument("--gain", type=float, default=1.0, help="口の開きの倍率")
+    parser.add_argument("--voicevox-speaker", type=int, help="ローカルのVOICEVOXで再合成するスタイルID")
+    parser.add_argument("--voicevox-port", type=int, default=50021, help="ローカルのVOICEVOXエンジンのポート")
     parser.add_argument("--dry-run", action="store_true", help="WAVと感情を解析する。再生とAPI送信は行わない")
     args = parser.parse_args()
     try:
-        for index, reply in enumerate(load_replies(args.replies)):
-            if index and not args.dry_run:
-                time.sleep(.55)
-            print(f"[{reply.emotion}] {reply.text}", flush=True)
-            if args.dry_run:
-                envelope = mouth_envelope(reply.audio_wav, args.gain)
-                info = {"durationMs": round(envelope.duration_ms), "peakJawOpen": round(max(envelope.values), 1),
-                        "expression": {key: weight for key, weight in reply.expression().items() if weight}}
-            else:
-                info = play_reply(reply, port=args.port, rate_hz=args.rate_hz, offset_ms=args.offset_ms, gain=args.gain)
-            print(json.dumps(info, ensure_ascii=False), flush=True)
+        synthesize = args.voicevox_speaker is not None
+        replies = load_replies(args.replies, synthesize=synthesize)
+        with (TemporaryDirectory(prefix="poseframe-tts-") if synthesize else nullcontext()) as directory:
+            for index, reply in enumerate(replies):
+                if index and not args.dry_run:
+                    time.sleep(.55)
+                print(f"[{reply.emotion}] {reply.text}", flush=True)
+                if synthesize:
+                    wav = Path(directory) / f"reply-{index}.wav"
+                    start = time.perf_counter()
+                    cues = synthesize_voicevox(reply.text, wav, args.voicevox_speaker, args.voicevox_port)
+                    reply = replace(reply, audio_wav=wav, visemes=cues)
+                    print(json.dumps({"ttsPreparationMs": round((time.perf_counter() - start) * 1000)}), flush=True)
+                if args.dry_run:
+                    envelope = mouth_envelope(reply.audio_wav, args.gain)
+                    track = VisemeTrack(reply.visemes, envelope.duration_ms) if reply.visemes is not None else None
+                    info = {"durationMs": round(envelope.duration_ms), "peakJawOpen": round(max(envelope.values), 1),
+                            "expression": {key: weight for key, weight in reply.expression().items() if weight}}
+                    if track is not None:
+                        info["visemes"] = len(track.cues)
+                        info["vowels"] = sorted({cue.vowel for cue in track.cues} & set("aiueo"))
+                else:
+                    info = play_reply(reply, port=args.port, rate_hz=args.rate_hz, offset_ms=args.offset_ms, gain=args.gain)
+                print(json.dumps(info, ensure_ascii=False), flush=True)
     except KeyboardInterrupt:
         parser.exit(130, "中断しました。\n")
     except (OSError, RuntimeError, ValueError, TypeError, wave.Error) as exc:

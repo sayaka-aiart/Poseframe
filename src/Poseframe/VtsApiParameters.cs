@@ -66,7 +66,7 @@ namespace Poseframe
                 new VtsApiParameter("BrowRightY", p => Brow(p, "_R")),
                 new VtsApiParameter("Brows", p => (Brow(p, "_L") + Brow(p, "_R")) / 2),
                 new VtsApiParameter("TongueOut", p => Shape(p, "tongueOut")),
-                new VtsApiParameter("CheekPuff", p => Shape(p, "cheekPuff"))
+                new VtsApiParameter("CheekPuff", p => Channels.StandardFaceValue(p[(int)Track.Face], Channels.CheekPuff) / 100)
             };
         }
 
@@ -88,8 +88,16 @@ namespace Poseframe
                     else
                         name = (i < 3 ? "EyeLeftRotation" : "EyeRightRotation") + "XYZ"[i % 3];
 
-                    values.Add(new VtsApiParameter("Poseframe" + name,
-                        p => p[(int)track][index] / (shape ? 100 : 1),
+                    double Read(double[][] pose)
+                    {
+                        var lane = pose[(int)track];
+                        if (track == Track.Face && (index == Channels.CheekPuffLeft || index == Channels.CheekPuffRight))
+                            return Channels.SideCheekPuff(lane, index) / 100;
+                        if (track == Track.Face && index == Channels.CheekPuff)
+                            return Channels.StandardFaceValue(lane, index) / 100;
+                        return lane[index] / (shape ? 100 : 1);
+                    }
+                    values.Add(new VtsApiParameter("Poseframe" + name, Read,
                         shape ? 0 : channel.Min, shape ? 1 : channel.Max));
                 }
             }

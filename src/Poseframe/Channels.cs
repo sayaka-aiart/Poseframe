@@ -30,7 +30,17 @@ namespace Poseframe
         public static readonly string[] TrackNames = { "表情", "頭部", "視線" };
         public static readonly Channel[][] All = Build();
         private static readonly Dictionary<string, int>[] Index = All.Select(list => list.Select((ch, i) => new { ch.Id, i }).ToDictionary(c => c.Id, c => c.i)).ToArray();
+        internal static readonly int CheekPuff = At(Track.Face, "cheekPuff");
+        internal static readonly int CheekPuffLeft = At(Track.Face, "cheekPuff_L");
+        internal static readonly int CheekPuffRight = At(Track.Face, "cheekPuff_R");
+        internal static readonly int[] StandardFaceIndices = Enumerable.Range(0, All[(int)Track.Face].Length)
+            .Where(i => i != CheekPuffLeft && i != CheekPuffRight).ToArray();
         public static readonly Preset[][] Presets = BuildPresets();
+
+        internal static double SideCheekPuff(double[] face, int side) => Math.Max(face[CheekPuff], face[side]);
+        internal static double StandardFaceValue(double[] face, int index) => index == CheekPuff
+            ? (SideCheekPuff(face, CheekPuffLeft) + SideCheekPuff(face, CheekPuffRight)) / 2
+            : face[index];
 
         public static int At(Track track, string id) => Index[(int)track][id];
         public static double[] Neutral(Track track) => new double[All[(int)track].Length];
@@ -60,7 +70,8 @@ namespace Poseframe
             Pair(face, "browOuterUp", "眉尻を上げる", "目・眉");
             Pair(face, "eyeSquint", "目を細める", "目・眉");
             Pair(face, "eyeWide", "目を見開く", "目・眉");
-            Single("cheekPuff", "頬をふくらます", "頬・鼻");
+            Single("cheekPuff", "両頬をふくらます", "頬・鼻");
+            Pair(face, "cheekPuff", "頬をふくらます", "頬・鼻");
             Pair(face, "cheekSquint", "頬を上げる", "頬・鼻");
             Pair(face, "noseSneer", "鼻にしわを寄せる", "頬・鼻");
             Single("jawForward", "あごを前へ", "口・あご");
