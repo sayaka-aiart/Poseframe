@@ -8,6 +8,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Threading;
 using System.Runtime.InteropServices;
 
 namespace Poseframe
@@ -49,6 +50,76 @@ namespace Poseframe
             row.Children.Add(new TextBlock { Text = caption, Foreground = Drawing.Brush("#A9BAB6") });
             Grid.SetColumn(input, 1); System.Windows.Automation.AutomationProperties.SetName(input, caption);
             row.Children.Add(input); fields.Children.Add(row); return input;
+        }
+        internal static Clip Record(Window owner)
+        {
+            var dialog = new EditorDialog(owner, "iFacialMocapから録画") { Width = 438 };
+            var address = dialog.Row("iPhoneのIPv4", new TextBox());
+            dialog.fields.Children.Add(new TextBlock
+            {
+                Text = "同じネットワークのiPhoneでiFacialMocapのトラッキング画面を開いてください。",
+                TextWrapping = TextWrapping.Wrap, Foreground = Drawing.Brush("#A5B9B4"),
+                Margin = new Thickness(0, 8, 0, 0)
+            });
+            var status = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 12, 0, 0) };
+            dialog.fields.Children.Add(status);
+            dialog.apply.Content = "録画開始";
+            FaceCapture capture = null;
+            Clip recorded = null;
+            var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(150) };
+            timer.Tick += (s, e) =>
+            {
+                var state = capture.Status();
+                string progress = $"{state.frame / (double)Poseframe.Clip.Timebase:0.0} 秒  ·  {state.count:N0} フレーム";
+                if (state.complete)
+                {
+                    timer.Stop();
+                    dialog.apply.Content = state.count > 0 ? "タイムラインを作成" : "停止";
+                    status.Text = state.limitReached ? $"録画上限に達しました。  {progress}"
+                        : state.count > 0 ? $"受信終了  ·  {progress}" : "フレームを受信できませんでした。";
+                    if (state.error != null) dialog.error.Text = state.error;
+                }
+                else
+                    status.Text = state.count == 0 ? $"iPhoneからの接続を待機中（TCP {FaceCapture.DefaultReceivePort}）" : $"録画中  ·  {progress}";
+            };
+            dialog.apply.Click += (s, e) =>
+            {
+                if (capture != null)
+                {
+                    timer.Stop();
+                    recorded = capture.Finish();
+                    capture = null;
+                    if (recorded != null) { dialog.DialogResult = true; return; }
+                    address.IsEnabled = true;
+                    address.Focus();
+                    dialog.apply.Content = "録画開始";
+                    status.Text = "";
+                    dialog.error.Text = "受信がありません。iPhoneのIPv4、ローカルネットワークへのアクセス許可、PCのTCP受信設定を確認してください。";
+                    return;
+                }
+                string host = address.Text.Trim();
+                if (host.Split('.').Length != 4 || !IPAddress.TryParse(host, out var ip)
+                    || ip.AddressFamily != AddressFamily.InterNetwork || ip.Equals(IPAddress.Any) || ip.Equals(IPAddress.Broadcast))
+                {
+                    dialog.error.Text = "iFacialMocapに表示されているiPhoneのIPv4アドレスを入力してください。";
+                    address.Focus();
+                    return;
+                }
+                try { capture = new FaceCapture(new IPEndPoint(ip, FaceCapture.PhonePort)); }
+                catch (SocketException ex)
+                {
+                    dialog.error.Text = $"録画を開始できません。TCP {FaceCapture.DefaultReceivePort} を確認してください。\n{ex.Message}";
+                    return;
+                }
+                address.IsEnabled = false;
+                dialog.apply.Content = "停止して取り込む";
+                dialog.error.Text = "";
+                status.Text = "iPhoneからの接続を待機中…";
+                timer.Start();
+            };
+            dialog.Loaded += (s, e) => address.Focus();
+            dialog.Closed += (s, e) => { timer.Stop(); capture?.Dispose(); };
+            return dialog.ShowDialog() == true ? recorded : null;
         }
         public static OutputSettings Output(Window owner, OutputSettings current)
         {

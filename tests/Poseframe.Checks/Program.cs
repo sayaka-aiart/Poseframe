@@ -29,7 +29,7 @@ internal static class Program
     {
         try
         {
-            TimelineChecks(); WireChecks(); FileChecks(); UdpChecks(60); UdpChecks(30);
+            TimelineChecks(); WireChecks(); FileChecks(); CaptureChecks.Run(); UdpChecks(60); UdpChecks(30);
             VpoyoChecks().GetAwaiter().GetResult();
             VtsTrackingChecks();
             VtsApiChecks.Run().GetAwaiter().GetResult();

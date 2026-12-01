@@ -415,9 +415,9 @@ namespace Poseframe
         }
         private void FileMenuClick(object s, RoutedEventArgs e) => Menu((Button)s, new (string, Action)[] {
             ("名前を付けて保存…",()=>Save(true)),("作例「あいさつ」を開く",()=>{if(CanReplace()) Replace(Poseframe.Clip.Greeting(),null,"あいさつ（作例）");}) });
-        private void Replace(Clip next, string path, string name)
+        private void Replace(Clip next, string path, string name, bool isSaved = true)
         {
-            StopSending(); transport.Seek(0); clip = saved = next; filePath = path; untitled = name;
+            StopSending(); transport.Seek(0); clip = next; saved = isSaved ? next : null; filePath = path; untitled = name;
             transport.Overrides.Clear();
             undo.Clear(); redo.Clear(); EndGesture(); frameDirty = false; track = Track.Face;
             transport.SetClip(clip); Timeline.Fit(); MakeInspector(); Status.Text = ""; Refresh(true); NetworkDisplay();
@@ -430,6 +430,14 @@ namespace Poseframe
             return result == MessageBoxResult.No || (result == MessageBoxResult.Yes && Save(false));
         }
         private void NewClick(object s, RoutedEventArgs e) { if (CanReplace()) Replace(new Clip(), null, "無題"); }
+        private void RecordClick(object s, RoutedEventArgs e)
+        {
+            if (!CanReplace()) return;
+            var recorded = EditorDialog.Record(this);
+            if (recorded == null) return;
+            Replace(recorded, null, "iFacialMocap 録画", isSaved: false);
+            Status.Text = "録画を取り込みました。保存でプロジェクトを書き出せます。";
+        }
         private void LoadFile(string path) { var loaded = ProjectFile.Load(path); Replace(loaded, Path.GetFullPath(path), null); }
         private void OpenClick(object s, RoutedEventArgs e)
         {
@@ -448,7 +456,7 @@ namespace Poseframe
                     DefaultExt = ".poseframe.json",
                     AddExtension = true,
                     OverwritePrompt = true,
-                    FileName = (filePath == null ? (untitled == "無題" ? "無題" : "あいさつ") : ProjectTitle) + ".poseframe.json",
+                    FileName = (filePath == null && untitled == "あいさつ（作例）" ? "あいさつ" : ProjectTitle) + ".poseframe.json",
                     Title = "プロジェクトを保存"
                 };
                 if (dlg.ShowDialog(this) != true) return false; path = dlg.FileName;

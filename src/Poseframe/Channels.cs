@@ -43,6 +43,7 @@ namespace Poseframe
             : face[index];
 
         public static int At(Track track, string id) => Index[(int)track][id];
+        internal static bool TryAt(Track track, string id, out int index) => Index[(int)track].TryGetValue(id, out index);
         public static double[] Neutral(Track track) => new double[All[(int)track].Length];
         public static double[] Values(Track track, params (string id, double value)[] settings)
         {
