@@ -2,6 +2,8 @@
 
 Poseframeは、カメラやiPhoneを使わずに、表情・頭部・視線の動きを作れるWindows用タイムラインエディターです。キーフレームで作った動きをループ再生しながら、Vpoyo、VBridger、PC版VTube Studioへ送れます。AIVTuber連携では、待機ループに発話のリップシンクや感情表現を重ねられます。
 
+![Poseframeで作例「あいさつ」を開いた画面。3Dプレビュー、表情エディター、タイムラインを表示。](docs/images/poseframe-timeline.jpg)
+
 ## はじめに
 
 1. このフォルダーの **Poseframe.exe** を起動します。
@@ -165,3 +167,7 @@ dotnet run --project tests/Poseframe.Checks/Poseframe.Checks.csproj -c Release
 ```
 
 ビルドした実行ファイルは `src/Poseframe/bin/Release/net472/Poseframe.exe` に生成されます。
+
+## ライセンス
+
+Poseframeは[MITライセンス](LICENSE)で公開しています。
