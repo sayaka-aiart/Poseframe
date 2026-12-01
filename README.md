@@ -67,8 +67,6 @@ iFacialMocapとVBridger向けの送信では、左右の膨らみを平均して
 
 同じPCで新規接続すると、Vpoyo自身の接続要求が受信ポートに戻り、形式エラーが1件記録される場合があります。受信確認には **スマホ受信中** のフレーム数を使います。
 
-Vpoyo 1.0.1ではアプリ標準の表情キーも背面で使えます。Stream Deckでその表情キーを操作したい場合は、同梱の連携プラグインを利用できます。[Vpoyo公式の更新履歴](https://lucas001.booth.pm/items/9172361) · [Stream DeckからVpoyoを操作する](integrations/vpoyo-stream-deck/README.md)
-
 ### iFacialMocap UDP
 
 1. 受信アプリでiFacialMocapのUDP受信を有効にします。
